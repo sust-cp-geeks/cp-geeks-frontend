@@ -2,6 +2,7 @@ import { API_URL, parseApiDate } from '../api';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import SubmissionHeatmap from '../components/SubmissionHeatmap';
+import PlatformStatsSummary from '../components/PlatformStats';
 import { rankClassFor } from '../utils/rank';
 import './Codeforces.css';
 
@@ -94,54 +95,6 @@ const Codeforces = () => {
       profileRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, [selectedUserId, profileStats]);
-
-  const renderSolveCountBars = (periodData) => {
-    if (!periodData) return null;
-    // an empty window used to render seven blank tracks, which reads as a
-    // broken chart rather than a quiet month
-    if (!periodData.total) {
-      return (
-        <div className="solve-bars-container">
-          <h4>Total Solves: 0</h4>
-          <p className="solve-bars-empty">No solves in this period</p>
-        </div>
-      );
-    }
-    const maxVal = Math.max(...Object.values(periodData.buckets));
-
-    return (
-      <div className="solve-bars-container">
-        <h4>Total Solves: {periodData.total}</h4>
-        <div className="solve-bars">
-          {/* The API sends these as an object, and its keys sort as strings —
-              "500-999" lands after "3000+". Order by the lower bound instead of
-              trusting key order, which JSON does not guarantee anyway. */}
-          {Object.entries(periodData.buckets)
-            .sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10))
-            .map(([bucket, count]) => (
-            <div key={bucket} className="solve-bar-wrapper">
-              <span className="bucket-label">{bucket}</span>
-              <div className="bar-track">
-                <div 
-                  className="bar-fill" 
-                  style={{ width: `${maxVal > 0 ? (count / maxVal) * 100 : 0}%` }}
-                >
-                  <span className="bar-count">{count > 0 ? count : ''}</span>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  };
-
-  // matches the atcoder page, so "last updated" reads the same on both
-  const formatSynced = (isoString) => {
-    const d = parseApiDate(isoString);
-    if (!d) return null;
-    return d.toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  };
 
   const formatContestDate = (isoString) => {
     const d = parseApiDate(isoString);
@@ -300,54 +253,7 @@ const Codeforces = () => {
               </div>
             ) : profileStats ? (
               <div className="profile-stats-card">
-                <div className="profile-stats-header">
-                  <h2 className={rankClassFor('codeforces', profileStats.current_rating, profileStats.current_rank)}>
-                    {profileStats.codeforces_handle}
-                  </h2>
-                  <div className="rank-badges">
-                    <span className="badge current-badge">
-                      Rating:{' '}
-                      <strong className={rankClassFor('codeforces', profileStats.current_rating, profileStats.current_rank)}>
-                        {profileStats.current_rating || 'Unrated'} ({profileStats.current_rank || 'N/A'})
-                      </strong>
-                    </span>
-                    <span className="badge max-badge">
-                      Max:{' '}
-                      <strong className={rankClassFor('codeforces', profileStats.max_rating, profileStats.max_rank)}>
-                        {profileStats.max_rating || 'Unrated'} ({profileStats.max_rank || 'N/A'})
-                      </strong>
-                    </span>
-                  </div>
-                </div>
-
-                {/* The backend serves the last synced values when Codeforces is
-                    unreachable, rather than failing the whole page. Say so — a
-                    six-hour-old rating presented as current is worse than a
-                    slightly awkward banner. */}
-                {profileStats.stale && (
-                  <div className="cf-error" style={{ marginBottom: '1rem' }}>
-                    {profileStats.sync_error
-                      ? `Codeforces could not be reached, and the last refresh of this handle failed: ${profileStats.sync_error}`
-                      : 'Codeforces is unreachable right now. Rating and rank below are from our last successful sync; recent activity is unavailable until it returns.'}
-                    {profileStats.synced_at && ` Last updated ${formatSynced(profileStats.synced_at)}.`}
-                  </div>
-                )}
-                {!profileStats.stale && (
-                <div className="stats-grid">
-                  <div className="stats-box">
-                    <h3>Last 1 Month</h3>
-                    {renderSolveCountBars(profileStats.solve_counts.last_1_month)}
-                  </div>
-                  <div className="stats-box">
-                    <h3>Last 6 Months</h3>
-                    {renderSolveCountBars(profileStats.solve_counts.last_6_months)}
-                  </div>
-                  <div className="stats-box">
-                    <h3>Last 1 Year</h3>
-                    {renderSolveCountBars(profileStats.solve_counts.last_1_year)}
-                  </div>
-                </div>
-                )}
+                <PlatformStatsSummary platform="codeforces" stats={profileStats} />
 
                 {!profileStats.stale && (
                 <SubmissionHeatmap handle={profileStats.codeforces_handle} />

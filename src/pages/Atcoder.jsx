@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 // Deliberately reuses the Codeforces stylesheet: the two pages show the same
 // shapes and should look identical. Only the labels and bands differ.
+import PlatformStatsSummary from '../components/PlatformStats';
 import { rankClassFor } from '../utils/rank';
 import './Codeforces.css';
 import '../components/Skeleton.css';
@@ -88,46 +89,6 @@ const Atcoder = () => {
     const d = parseApiDate(isoString);
     if (!d) return '';
     return d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
-  };
-
-  const formatSynced = (isoString) => {
-    const d = parseApiDate(isoString);
-    if (!d) return null;
-    return d.toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  };
-
-  const renderSolveCountBars = (periodData) => {
-    if (!periodData) return null;
-    // an empty window used to render seven blank tracks, which reads as a
-    // broken chart rather than a quiet month
-    if (!periodData.total) {
-      return (
-        <div className="solve-bars-container">
-          <h4>Total Solves: 0</h4>
-          <p className="solve-bars-empty">No solves in this period</p>
-        </div>
-      );
-    }
-    const maxVal = Math.max(...Object.values(periodData.buckets));
-    return (
-      <div className="solve-bars-container">
-        <h4>Total Solves: {periodData.total}</h4>
-        <div className="solve-bars">
-          {Object.entries(periodData.buckets)
-            .sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10))
-            .map(([bucket, count]) => (
-              <div key={bucket} className="solve-bar-wrapper">
-                <span className="bucket-label">{bucket}</span>
-                <div className="bar-track">
-                  <div className="bar-fill" style={{ width: `${maxVal > 0 ? (count / maxVal) * 100 : 0}%` }}>
-                    <span className="bar-count">{count > 0 ? count : ''}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-        </div>
-      </div>
-    );
   };
 
   const renderContestAttendance = (attendance, summary) => {
@@ -271,55 +232,7 @@ const Atcoder = () => {
               <div className="cf-error">{profileError}</div>
             ) : profileStats ? (
               <div className="profile-stats-card">
-                <div className="profile-stats-header">
-                  <h2 className={rankClassFor('atcoder', profileStats.current_rating, profileStats.current_rank)}>
-                    {profileStats.atcoder_handle}
-                  </h2>
-                  <div className="rank-badges">
-                    <span className="badge current-badge">
-                      Rating:{' '}
-                      <strong className={rankClassFor('atcoder', profileStats.current_rating, profileStats.current_rank)}>
-                        {profileStats.current_rating ?? 'Unrated'} ({profileStats.current_rank || 'N/A'})
-                      </strong>
-                    </span>
-                    <span className="badge max-badge">
-                      Max:{' '}
-                      <strong className={rankClassFor('atcoder', profileStats.max_rating, profileStats.max_rank)}>
-                        {profileStats.max_rating ?? 'Unrated'} ({profileStats.max_rank || 'N/A'})
-                      </strong>
-                    </span>
-                  </div>
-                </div>
-
-                {/* This data is refreshed on a schedule rather than fetched live,
-                    so say how old it is instead of implying it is current. */}
-                {profileStats.synced_at && (
-                  <p className="attendance-date" style={{ marginBottom: '1rem' }}>
-                    Updated {formatSynced(profileStats.synced_at)} · {profileStats.solved_count ?? 0} problems solved all-time
-                  </p>
-                )}
-                {profileStats.sync_error && (
-                  <div className="cf-error">
-                    Last refresh failed for this handle — it may be misspelled.
-                  </div>
-                )}
-
-                {profileStats.solve_counts && (
-                  <div className="stats-grid">
-                    <div className="stats-box">
-                      <h3>Last 1 Month</h3>
-                      {renderSolveCountBars(profileStats.solve_counts.last_1_month)}
-                    </div>
-                    <div className="stats-box">
-                      <h3>Last 6 Months</h3>
-                      {renderSolveCountBars(profileStats.solve_counts.last_6_months)}
-                    </div>
-                    <div className="stats-box">
-                      <h3>Last 1 Year</h3>
-                      {renderSolveCountBars(profileStats.solve_counts.last_1_year)}
-                    </div>
-                  </div>
-                )}
+                <PlatformStatsSummary platform="atcoder" stats={profileStats} />
 
                 <div className="recent-contests-section">
                   <h3>Recent Contests</h3>

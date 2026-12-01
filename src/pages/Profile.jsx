@@ -1,9 +1,65 @@
 import { API_URL } from '../api';
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useToast } from '../components/ToastContext';
+import PlatformStatsSummary from '../components/PlatformStats';
 import './Profile.css';
 import '../components/Skeleton.css';
+
+function getTokenUserId() {
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) return null;
+    return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).user_id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Fetches platform stats keyed by "<userId>:<handle>" so switching profiles or
+// updating a handle never flashes stale stats from the previous state.
+function usePlatformStats(endpoint, key, notFoundMessage, errorMessage) {
+  const [state, setState] = useState(null);
+
+  useEffect(() => {
+    if (!key || !endpoint) return;
+    let cancelled = false;
+    const token = localStorage.getItem('token');
+
+    fetch(`${API_URL}${endpoint}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.ok) {
+          const result = await res.json();
+          if (!cancelled) setState({ key, data: result.data, error: '' });
+        } else if (res.status === 401) {
+          setState({ key, data: null, error: 'Log in to view platform stats.' });
+        } else {
+          setState({
+            key,
+            data: null,
+            error: res.status === 404 ? notFoundMessage : errorMessage,
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setState({ key, data: null, error: 'Could not connect to the server.' });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [endpoint, key, notFoundMessage, errorMessage]);
+
+  const loading = Boolean(key) && state?.key !== key;
+  const data = state?.key === key ? state.data : null;
+  const error = state?.key === key ? state.error : '';
+  return { loading, data, error };
+}
 
 function Profile() {
   const [profile, setProfile] = useState(null);
@@ -22,6 +78,27 @@ function Profile() {
   const navigate = useNavigate();
   const showToast = useToast();
   const { id } = useParams();
+
+  const targetUserId = id || profile?.user_id || profile?.id || getTokenUserId();
+  const cfKey = targetUserId && profile?.codeforces_handle
+    ? `${targetUserId}:${profile.codeforces_handle}`
+    : null;
+  const atKey = targetUserId && profile?.atcoder_handle
+    ? `${targetUserId}:${profile.atcoder_handle}`
+    : null;
+
+  const cfStatsState = usePlatformStats(
+    targetUserId ? `/api/cf/profile/${targetUserId}` : null,
+    cfKey,
+    'No Codeforces data yet — stats appear after the next sync.',
+    'Could not load Codeforces stats right now.',
+  );
+  const atStatsState = usePlatformStats(
+    targetUserId ? `/api/atcoder/profile/${targetUserId}` : null,
+    atKey,
+    'No AtCoder data yet — stats appear after the next sync.',
+    'Could not load AtCoder stats right now.',
+  );
 
   const fetchProfile = useCallback(async () => {
     const token = localStorage.getItem('token');
@@ -316,6 +393,49 @@ function Profile() {
                       </p>
                     )}
                   </section>
+                  {[
+                    {
+                      platform: 'codeforces',
+                      title: 'Codeforces Stats',
+                      handle: profile?.codeforces_handle,
+                      emptyText: 'No Codeforces handle linked.',
+                      detailsPath: `/codeforces?user=${targetUserId}`,
+                      statsState: cfStatsState,
+                    },
+                    {
+                      platform: 'atcoder',
+                      title: 'AtCoder Stats',
+                      handle: profile?.atcoder_handle,
+                      emptyText: 'No AtCoder handle linked.',
+                      detailsPath: `/atcoder?user=${targetUserId}`,
+                      statsState: atStatsState,
+                    },
+                  ].map(({ platform, title, handle, emptyText, detailsPath, statsState }) => (
+                    <section key={platform} className="profile-section">
+                      <div className="profile-section-header">
+                        <h2 className="profile-section-title">{title}</h2>
+                        {targetUserId && handle && (
+                          <Link className="profile-section-link" to={detailsPath}>
+                            Full details &rarr;
+                          </Link>
+                        )}
+                      </div>
+                      {!handle ? (
+                        <p className="profile-stats-empty">{emptyText}</p>
+                      ) : statsState.loading ? (
+                        <div className="profile-stats-skeleton">
+                          <div className="skeleton skeleton-title"></div>
+                          <div className="skeleton skeleton-card"></div>
+                        </div>
+                      ) : statsState.error ? (
+                        <p className="profile-stats-empty">{statsState.error}</p>
+                      ) : statsState.data ? (
+                        <div className="profile-stats-card profile-platform-stats">
+                          <PlatformStatsSummary platform={platform} stats={statsState.data} />
+                        </div>
+                      ) : null}
+                    </section>
+                  ))}
                 </>
               )}
             </>

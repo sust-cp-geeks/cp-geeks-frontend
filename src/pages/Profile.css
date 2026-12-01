@@ -10,7 +10,7 @@
 
 .profile-container {
   width: 100%;
-  max-width: 660px;
+  max-width: 960px;
 }
 
 .profile-card {
@@ -248,6 +248,44 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-muted-more);
+}
+
+.profile-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.profile-section-header .profile-section-title {
+  margin-bottom: 0;
+}
+
+.profile-section-link {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--primary-hover);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.profile-section-link:hover {
+  color: var(--primary-color);
+  text-decoration: underline;
+}
+
+.profile-stats-empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+
+.profile-stats-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .profile-grid {
